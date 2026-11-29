@@ -1,6 +1,6 @@
 {
     "silhouette": 0.43860230115762405,
-    "davies_bouldin": 0.8726692506816001,
+    "davies_bouldin": 0.8726692506816002,
     "calinski_harabasz": 6187.991629146266,
     "n_segments": 2
 }
