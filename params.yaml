@@ -1,0 +1,67 @@
+# Settings for every pipeline script. Each script reads only its own section.
+
+make_dataset:
+  S3_BUCKET: unsuppervised-s3-bucket
+  S3_REGION: eu-north-1
+  S3_KEY: online_retail_II.xlsx
+  CUSTOMER_COLUMN: Customer ID
+  INVOICE_COLUMN: Invoice
+  QUANTITY_COLUMN: Quantity
+  PRICE_COLUMN: Price
+  # Invoice numbers that start with this letter are cancellations
+  CANCELLED_PREFIX: C
+  MIN_QUANTITY: 1
+  MIN_PRICE: 0.01
+
+validate_data:
+  REQUIRED_COLUMNS: [Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, Country]
+  CUSTOMER_COLUMN: Customer ID
+  INVOICE_COLUMN: Invoice
+  DATETIME_COLUMN: InvoiceDate
+  CANCELLED_PREFIX: C
+  MIN_ROWS: 10000
+  MIN_CUSTOMERS: 500
+
+build_features:
+  CUSTOMER_COLUMN: Customer ID
+  INVOICE_COLUMN: Invoice
+  DATETIME_COLUMN: InvoiceDate
+  QUANTITY_COLUMN: Quantity
+  PRICE_COLUMN: Price
+  # Today for the Recency calculation = last invoice date in the data + this many days
+  SNAPSHOT_OFFSET_DAYS: 1
+  FEATURES: [Recency, Frequency, Monetary]
+
+check_drift:
+  MAX_PRICE_MEDIAN_CHANGE: 0.20
+  MAX_QUANTITY_MEDIAN_CHANGE: 0.20
+
+train_model:
+  FEATURES: [Recency, Frequency, Monetary]
+  RANDOM_STATE: 42
+  # Number of segments used only to COMPARE the algorithms. tune_model then searches the best number.
+  DEFAULT_N_CLUSTERS: 4
+
+tune_model:
+  FEATURES: [Recency, Frequency, Monetary]
+  # Search space of the winner. PARAM_NAME is the pipeline "Model" setting that is changed.
+  PARAM_GRIDS:
+    KMeans:
+      PARAM_NAME: n_clusters
+      VALUES: [2, 3, 4, 5, 6, 7, 8]
+    Gaussian Mixture:
+      PARAM_NAME: n_components
+      VALUES: [2, 3, 4, 5, 6, 7, 8]
+
+evaluate_model:
+  FEATURES: [Recency, Frequency, Monetary]
+  REGISTERED_MODEL_NAME: customer_segmentation_model
+
+quality_gate:
+  # Silhouette: higher is better. Davies-Bouldin: lower is better.
+  MIN_SILHOUETTE: 0.25
+  MAX_DAVIES_BOULDIN: 1.5
+
+mlflow:
+  TRACKING_URI: https://dagshub.com/Shahzaibabdulkhaliq0/Customer-Segmentation-Unsupervised-Project.mlflow
+  EXPERIMENT_NAME: Customer-Segmentation
