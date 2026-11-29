@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Segment Predictor</title>
+  <style>
+    :root { --bg:#f5f7fb; --card:#fff; --ink:#1c2333; --muted:#5b6578; --line:#dde2ee; --accent:#2f5bea; --yes:#c0392b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width: 860px; margin: 32px auto; padding: 0 16px; }
+    h1 { font-size: 1.6rem; margin: 0 0 4px; }
+    p.sub { margin: 0 0 20px; color: var(--muted); }
+    form { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap:14px 18px; }
+    label { display:flex; flex-direction:column; gap:4px; font-size:.85rem; color:var(--muted); }
+    select, input { font: inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:var(--ink); background:#fff; }
+    select:focus, input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+    .actions { grid-column: 1 / -1; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+    button { font: inherit; font-weight:600; background:var(--accent); color:#fff; border:0; border-radius:8px; padding:10px 22px; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    #result { font-size:1.05rem; }
+    #result strong { color:var(--accent); }
+    #error { color:var(--yes); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Customer Segment Predictor</h1>
+  <p class="sub">Enter the RFM numbers of one customer and press Predict. The model tells which customer segment it belongs to.</p>
+
+  <form id="form">
+    <label>Recency (days since last purchase)
+      <input name="Recency" data-type="float" type="number" min="0" step="1" value="30" required></label>
+    <label>Frequency (number of invoices)
+      <input name="Frequency" data-type="float" type="number" min="1" step="1" value="5" required></label>
+    <label>Monetary (total spent, GBP)
+      <input name="Monetary" data-type="float" type="number" min="0.01" step="0.01" value="1200" required></label>
+
+    <div class="actions">
+      <button type="submit" id="btn">Predict</button>
+      <span id="result" aria-live="polite"></span>
+      <span id="error" aria-live="polite"></span>
+    </div>
+  </form>
+</main>
+
+
+
+<script>
+  const form = document.getElementById("form");
+  const btn = document.getElementById("btn");
+  const result = document.getElementById("result");
+  const error = document.getElementById("error");
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    result.textContent = "";
+    error.textContent = "";
+    btn.disabled = true;
+
+    // Build the JSON body: numbers must be sent as numbers
+    const body = {};
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      body[el.name] = el.dataset.type === "int" ? parseInt(el.value, 10)
+                    : el.dataset.type === "float" ? parseFloat(el.value)
+                    : el.value;
+    }
+
+    try {
+      const response = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) {
+        throw new Error("The API returned an error (" + response.status + "). Check the values.");
+      }
+      const data = await response.json();
+      result.innerHTML = "Customer segment: <strong>" + data.segment + "</strong>";
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>

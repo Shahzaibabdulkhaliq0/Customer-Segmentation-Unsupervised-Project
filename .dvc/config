@@ -1,0 +1,5 @@
+[core]
+    remote = segmentation
+['remote "segmentation"']
+    url = s3://unsuppervised-s3-bucket/dvcstore
+    region = eu-north-1

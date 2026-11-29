@@ -1,0 +1,279 @@
+schema: '2.0'
+stages:
+  make_dataset:
+    cmd: python -m src.data.make_dataset
+    deps:
+    - path: src/data/make_dataset.py
+      hash: md5
+      md5: 22e9002500f8b149ed8db7ea640a803c
+      size: 2645
+    params:
+      params.yaml:
+        make_dataset:
+          S3_BUCKET: unsuppervised-s3-bucket
+          S3_REGION: eu-north-1
+          S3_KEY: online_retail_II.xlsx
+          CUSTOMER_COLUMN: Customer ID
+          INVOICE_COLUMN: Invoice
+          QUANTITY_COLUMN: Quantity
+          PRICE_COLUMN: Price
+          CANCELLED_PREFIX: C
+          MIN_QUANTITY: 1
+          MIN_PRICE: 0.01
+    outs:
+    - path: data/interim/cleaned_data.csv
+      hash: md5
+      md5: 42e0903a93b4a1c49920129f09d6860a
+      size: 69720275
+    - path: data/raw/online_retail_II.xlsx
+      hash: md5
+      md5: ed54ccfc5d358481c399cc11d0a244be
+      size: 45622278
+  validate_data:
+    cmd: python -m src.data.validate_data
+    deps:
+    - path: data/interim/cleaned_data.csv
+      hash: md5
+      md5: 42e0903a93b4a1c49920129f09d6860a
+      size: 69720275
+    - path: src/data/validate_data.py
+      hash: md5
+      md5: 7e8254f4f39b54f69348e3becb8c1443
+      size: 1844
+    params:
+      params.yaml:
+        make_dataset.MIN_PRICE: 0.01
+        make_dataset.MIN_QUANTITY: 1
+        validate_data:
+          REQUIRED_COLUMNS:
+          - Invoice
+          - StockCode
+          - Description
+          - Quantity
+          - InvoiceDate
+          - Price
+          - Customer ID
+          - Country
+          CUSTOMER_COLUMN: Customer ID
+          INVOICE_COLUMN: Invoice
+          DATETIME_COLUMN: InvoiceDate
+          CANCELLED_PREFIX: C
+          MIN_ROWS: 10000
+          MIN_CUSTOMERS: 500
+    outs:
+    - path: reports/data_validation.json
+      hash: md5
+      md5: 19eddce0ab5adf1e1c651a0e4c0e1f2f
+      size: 294
+  build_features:
+    cmd: python -m src.features.build_features
+    deps:
+    - path: data/interim/cleaned_data.csv
+      hash: md5
+      md5: 42e0903a93b4a1c49920129f09d6860a
+      size: 69720275
+    - path: reports/data_validation.json
+      hash: md5
+      md5: 19eddce0ab5adf1e1c651a0e4c0e1f2f
+      size: 294
+    - path: src/features/build_features.py
+      hash: md5
+      md5: 9a1f39eb259cc3ac464ec895112e3629
+      size: 2009
+    params:
+      params.yaml:
+        build_features:
+          CUSTOMER_COLUMN: Customer ID
+          INVOICE_COLUMN: Invoice
+          DATETIME_COLUMN: InvoiceDate
+          QUANTITY_COLUMN: Quantity
+          PRICE_COLUMN: Price
+          SNAPSHOT_OFFSET_DAYS: 1
+          FEATURES:
+          - Recency
+          - Frequency
+          - Monetary
+    outs:
+    - path: data/processed/rfm.csv
+      hash: md5
+      md5: e3108899458f129232b00529975640ec
+      size: 124137
+    - path: models/feature_config.json
+      hash: md5
+      md5: e480ab321921301f155a487458958983
+      size: 92
+    - path: reports/baseline_stats.json
+      hash: md5
+      md5: 3f8f502331f5a3a7eee675c795c86020
+      size: 59
+  train_model:
+    cmd: python -m src.model.train_model
+    deps:
+    - path: data/processed/rfm.csv
+      hash: md5
+      md5: e3108899458f129232b00529975640ec
+      size: 124137
+    - path: src/model/train_model.py
+      hash: md5
+      md5: c20a1d20437e724d8ea98fb8cc815817
+      size: 4252
+    params:
+      params.yaml:
+        mlflow.EXPERIMENT_NAME: Customer-Segmentation
+        mlflow.TRACKING_URI: 
+          https://dagshub.com/Shahzaibabdulkhaliq0/Customer-Segmentation-Unsupervised-Project.mlflow
+        train_model:
+          FEATURES:
+          - Recency
+          - Frequency
+          - Monetary
+          RANDOM_STATE: 42
+          DEFAULT_N_CLUSTERS: 4
+    outs:
+    - path: models/best_model_name.txt
+      hash: md5
+      md5: 9fb89167964c9aea148a2a9ccc24d01b
+      size: 6
+    - path: models/untrained_pipeline.joblib
+      hash: md5
+      md5: e14d34b7bae991b9caf74f8ed465d73d
+      size: 1120
+    - path: reports/model_comparison.csv
+      hash: md5
+      md5: fd36cdc6f4aa42527b43357dc906b41f
+      size: 103
+  tune_model:
+    cmd: python -m src.model.tune_model
+    deps:
+    - path: data/processed/rfm.csv
+      hash: md5
+      md5: e3108899458f129232b00529975640ec
+      size: 124137
+    - path: models/best_model_name.txt
+      hash: md5
+      md5: 9fb89167964c9aea148a2a9ccc24d01b
+      size: 6
+    - path: models/untrained_pipeline.joblib
+      hash: md5
+      md5: e14d34b7bae991b9caf74f8ed465d73d
+      size: 1120
+    - path: src/model/tune_model.py
+      hash: md5
+      md5: 353271765005fb5fccb45716e5f7db09
+      size: 4176
+    params:
+      params.yaml:
+        mlflow.EXPERIMENT_NAME: Customer-Segmentation
+        mlflow.TRACKING_URI: 
+          https://dagshub.com/Shahzaibabdulkhaliq0/Customer-Segmentation-Unsupervised-Project.mlflow
+        tune_model:
+          FEATURES:
+          - Recency
+          - Frequency
+          - Monetary
+          PARAM_GRIDS:
+            KMeans:
+              PARAM_NAME: n_clusters
+              VALUES:
+              - 2
+              - 3
+              - 4
+              - 5
+              - 6
+              - 7
+              - 8
+            Gaussian Mixture:
+              PARAM_NAME: n_components
+              VALUES:
+              - 2
+              - 3
+              - 4
+              - 5
+              - 6
+              - 7
+              - 8
+    outs:
+    - path: models/best_model.joblib
+      hash: md5
+      md5: f8c48dc14a4916a575bd45f2d19ca564
+      size: 26490
+    - path: reports/best_params.json
+      hash: md5
+      md5: 56e4137309bb2bfef0d09856a2bb0193
+      size: 134
+    - path: reports/run_info.json
+      hash: md5
+      md5: f4d4a7c54095cdac2f6e0782226c6a19
+      size: 146
+    - path: reports/tuning_results.csv
+      hash: md5
+      md5: 455deaab2fddff4eed54badf6758bec3
+      size: 182
+  evaluate_model:
+    cmd: python -m src.model.evaluate_model
+    deps:
+    - path: data/processed/rfm.csv
+      hash: md5
+      md5: e3108899458f129232b00529975640ec
+      size: 124137
+    - path: models/best_model.joblib
+      hash: md5
+      md5: f8c48dc14a4916a575bd45f2d19ca564
+      size: 26490
+    - path: reports/run_info.json
+      hash: md5
+      md5: f4d4a7c54095cdac2f6e0782226c6a19
+      size: 146
+    - path: src/model/evaluate_model.py
+      hash: md5
+      md5: 0dc3d030c49a15e200a279178364a8d0
+      size: 4006
+    params:
+      params.yaml:
+        evaluate_model:
+          FEATURES:
+          - Recency
+          - Frequency
+          - Monetary
+          REGISTERED_MODEL_NAME: customer_segmentation_model
+        mlflow.EXPERIMENT_NAME: Customer-Segmentation
+        mlflow.TRACKING_URI: 
+          https://dagshub.com/Shahzaibabdulkhaliq0/Customer-Segmentation-Unsupervised-Project.mlflow
+    outs:
+    - path: reports/cluster_profiles.csv
+      hash: md5
+      md5: 6b07dcb48b1c459be0c2dccb4a6c48cf
+      size: 107
+    - path: reports/figures/segments_pca.png
+      hash: md5
+      md5: 4e9837c48e647ab4909a55ce029d2033
+      size: 85983
+    - path: reports/metrics.json
+      hash: md5
+      md5: 06fd2024b65d848bde87ced8a87635ec
+      size: 153
+  check_drift:
+    cmd: python -m src.data.check_drift
+    deps:
+    - path: data/interim/cleaned_data.csv
+      hash: md5
+      md5: 42e0903a93b4a1c49920129f09d6860a
+      size: 69720275
+    - path: reports/baseline_stats.json
+      hash: md5
+      md5: 3f8f502331f5a3a7eee675c795c86020
+      size: 59
+    - path: src/data/check_drift.py
+      hash: md5
+      md5: 6c75b7d139ca96fd9fe134fdffca2d8c
+      size: 1752
+    params:
+      params.yaml:
+        check_drift:
+          MAX_PRICE_MEDIAN_CHANGE: 0.2
+          MAX_QUANTITY_MEDIAN_CHANGE: 0.2
+    outs:
+    - path: reports/drift_report.json
+      hash: md5
+      md5: 8eea9976517a4d5b4cd122bb360202cc
+      size: 240
