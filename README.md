@@ -1,5 +1,7 @@
 # Customer Segmentation (Unsupervised Learning, MLOps)
 
+Demo video: [VIDEO LINK - add later]
+
 Groups the customers of the UCI **Online Retail II** dataset into segments with **RFM + clustering**:
 - **Recency**: days since the last purchase
 - **Frequency**: number of different invoices
@@ -19,6 +21,17 @@ Same structure as the Airbnb, Telco Churn and Green Taxi MLOps projects: DVC pip
 There is no target and no train/test split (unsupervised), so the scores measure how well separated the segments are.
 
 Quality gate (`params.yaml`): silhouette >= 0.25 and Davies-Bouldin <= 1.5. Promoted to Production only if it passes the gate and has a strictly higher silhouette than the current Production model.
+
+## Results
+
+Latest run (`reports/metrics.json`):
+
+| Metric | Value |
+|---|---|
+| Silhouette | 0.439 |
+| Davies-Bouldin | 0.873 |
+| Calinski-Harabasz | 6188.0 |
+| Segments | 2 |
 
 ## Setup
 ```bash
@@ -47,6 +60,13 @@ Commit `dvc.lock` and `reports/metrics.json` after the first `dvc repro`.
 ## API
 `POST /predict` with `{"Recency": 30, "Frequency": 5, "Monetary": 1200}` returns `{"segment": 1}`.
 Other routes: `/`, `/health`, `/metrics`. Read `reports/cluster_profiles.csv` to see what each segment number means.
+
+## Deployment and Monitoring
+
+- **Docker:** `Dockerfile` builds the API image. CI builds it and checks `/health` before pushing to ECR.
+- **EKS:** `deployment.yaml` runs 2 replicas behind a LoadBalancer service (port 80 to 8000), with readiness and liveness probes on `/health`.
+- **Prometheus:** the pods have scrape annotations for `/metrics/`. `servicemonitor.yaml` is for kube-prometheus-stack (label `release: monitoring`).
+- **CI:** the EKS deploy job in `ci.yml` is commented out, so CI does not deploy to EKS yet.
 
 ## CI/CD
 `.github/workflows/ci.yml` (test, quality gate, build, smoke test, ECR push `unsuppervised-ecr-api`) and `retrain.yml` (manual retrain).
